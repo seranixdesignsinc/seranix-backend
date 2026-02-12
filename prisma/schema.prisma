@@ -1,0 +1,349 @@
+// schema.prisma
+
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Datasource configuration
+datasource db {
+  provider          = "postgresql"
+  // shadowDatabaseUrl = env("SHADOW_DATABASE_URL") // Only needed when using Prisma Migrate in production with a shadow database. Learn more: https://pris.ly/d/migrate-shadow
+}
+
+// Generator configuration
+generator client {
+  provider = "prisma-client-js"
+  // You can configure the output location of the generated client
+  output   = "./client" // Adjust as needed
+}
+
+// Enums
+enum ProjectStatus {
+  Draft
+  Published
+  Featured
+  Archived
+}
+
+enum ProjectCategory {
+  Web
+  Mobile
+  Ecommerce
+  CustomSoftware
+  UIUX
+}
+
+enum BlogPostStatus {
+  Draft
+  Published
+  Scheduled
+}
+
+enum ContactStatus {
+  New
+  InReview
+  Contacted
+  Converted
+  Closed
+}
+
+enum QuoteStatus {
+  Pending
+  Quoted
+  Approved
+  Rejected
+}
+
+enum ClientStatus {
+  Lead
+  Active
+  Past
+  Partner
+}
+
+enum TestimonialStatus {
+  Pending
+  Approved
+  Featured
+}
+
+enum TechCategory {
+  Frontend
+  Backend
+  Database
+  Cloud
+  Mobile
+  DevOps
+  Design
+  Testing
+}
+
+enum SubscriberStatus {
+  Active
+  Unsubscribed
+  Bounced
+}
+
+// Models
+/// Represents a software development agency client.
+model Client {
+  id            Int           @id @default(autoincrement())
+  companyName   String        @db.VarChar(255)
+  industry      String?       @db.VarChar(255)
+  contactPerson String?       @db.VarChar(255)
+  email         String        @unique @db.VarChar(255)
+  phone         String?       @db.VarChar(255)
+  status        ClientStatus  @default(Lead)
+  projects      Project[]
+  projectCount  Int           @default(0)
+  NDAsigned     Boolean       @default(false)
+  contractURL   String?
+  logoURL       String?
+  showOnWebsite Boolean       @default(false)
+  testimonials  Testimonial[]
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  // Indexes
+  @@index([email])
+
+  // Comments: Additional fields could include address, website URL, etc.
+}
+
+/// Represents a project in the agency's portfolio.
+model Project {
+  id           Int             @id @default(autoincrement())
+  title        String          @db.VarChar(255)
+  slug         String          @unique @db.VarChar(255)
+  description  String          @db.Text
+  challenge    String          @db.Text
+  solution     String          @db.Text
+  results      String          @db.Text
+  categories   ProjectCategory[]
+  status       ProjectStatus   @default(Draft)
+  technologies Technology[]
+  clientId     Int?
+  client       Client?         @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  testimonial  Testimonial?
+  budgetRange  String?         @db.VarChar(255) // e.g., "$5,000 - $10,000"
+  durationWeeks Int?
+  teamSize     Int?
+  liveURL      String?
+  repositoryURL String?
+  metaTitle    String?         @db.VarChar(255)
+  metaDescription String?       @db.Text
+  media        String[]        @db.Text // Array of image URLs
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  publishedAt  DateTime?
+
+  // Indexes
+  @@index([slug])
+
+  // Comments: Consider adding fields for project screenshots, team members involved, etc.
+}
+
+/// Represents a testimonial for a client or project.
+model Testimonial {
+  id          Int             @id @default(autoincrement())
+  content     String          @db.Text
+  rating      Int             @default(5) @db.SmallInt // Scale of 1 to 5
+  authorName  String          @db.VarChar(255)
+  position    String?         @db.VarChar(255)
+  company     String?         @db.VarChar(255)
+  imageURL    String?
+  clientId    Int
+  client      Client          @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  projectId   Int?            @unique
+  project     Project?        @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  status      TestimonialStatus @default(Pending)
+  priority    Int             @default(0)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  // Comments: Consider adding a field for "approvedBy" (TeamMember ID).
+}
+
+/// Represents a technology used in projects.
+model Technology {
+  id            Int            @id @default(autoincrement())
+  name          String         @db.VarChar(255)
+  slug          String         @unique @db.VarChar(255)
+  category      TechCategory
+  description   String?        @db.Text
+  iconURL       String?
+  documentationLink String?
+  projects      Project[]
+  displayOrder  Int            @default(0)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  // Indexes
+  @@index([slug])
+}
+
+/// Represents a blog post.
+model BlogPost {
+  id           Int            @id @default(autoincrement())
+  title        String         @db.VarChar(255)
+  slug         String         @unique @db.VarChar(255)
+  content      String         @db.Text
+  excerpt      String?        @db.Text
+  authorId     Int
+  author       TeamMember     @relation(fields: [authorId], references: [id])
+  categories   Category[]
+  tags         Tag[]
+  status       BlogPostStatus @default(Draft)
+  featuredImageURL String?
+  readingTimeMinutes Int?
+  viewCount    Int            @default(0)
+  relatedPosts BlogPost[]     @relation("BlogPostToBlogPost")
+  relatedTo    BlogPost[]     @relation("BlogPostToBlogPost")
+  metaTitle    String?        @db.VarChar(255)
+  metaDescription String?      @db.Text
+  publishDate  DateTime?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  // Indexes
+  @@index([slug])
+  @@index([status, publishDate])
+}
+
+/// Represents a category for blog posts.
+model Category {
+  id          Int        @id @default(autoincrement())
+  name        String     @db.VarChar(255)
+  slug        String     @unique @db.VarChar(255)
+  description String?    @db.Text
+  parentId    Int?
+  parent      Category?  @relation("CategoryToCategory", fields: [parentId], references: [id], onDelete: SetNull)
+  children    Category[] @relation("CategoryToCategory")
+  postCount   Int        @default(0)
+  metaTitle   String?    @db.VarChar(255)
+  metaDescription String?  @db.Text
+  posts       BlogPost[]
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  // Indexes
+  @@index([slug])
+}
+
+/// Represents a tag for blog posts.
+model Tag {
+  id        Int        @id @default(autoincrement())
+  name      String     @db.VarChar(255)
+  slug      String     @unique @db.VarChar(255)
+  postCount Int        @default(0)
+  posts     BlogPost[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  // Indexes
+  @@index([slug])
+}
+
+/// Represents a contact submission from a lead.
+model ContactSubmission {
+  id              Int            @id @default(autoincrement())
+  name            String         @db.VarChar(255)
+  email           String         @db.VarChar(255)
+  phone           String?        @db.VarChar(255)
+  companyName     String?        @db.VarChar(255)
+  projectType     String?        @db.VarChar(255) // e.g., "Website Redesign," "Mobile App"
+  serviceInterested String?      @db.VarChar(255) // e.g., "Web Development," "UI/UX Design"
+  budgetRange     String?        @db.VarChar(255)
+  timelineExpectation String?    @db.VarChar(255)
+  message         String         @db.Text
+  status          ContactStatus  @default(New)
+  source          String?        @db.VarChar(255) // e.g., "Website Form," "Referral"
+  teamMemberId    Int?
+  teamMember      TeamMember?    @relation(fields: [teamMemberId], references: [id], onDelete: SetNull)
+  attachments     String[]       @db.Text // Array of file URLs
+  internalNotes   String?        @db.Text
+  quoteRequest    QuoteRequest?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  // Indexes
+  @@index([email])
+  @@index([status, createdAt])
+}
+
+/// Represents a quote request.
+model QuoteRequest {
+  id              Int              @id @default(autoincrement())
+  contactSubmissionId Int?           @unique
+  contactSubmission ContactSubmission? @relation(fields: [contactSubmissionId], references: [id], onDelete: SetNull) // Changed to SetNull
+  contactName        String?       @db.VarChar(255)
+  contactEmail       String?       @db.VarChar(255)
+  contactPhone       String?       @db.VarChar(255)
+  contactCompanyName String?       @db.VarChar(255)
+  projectDetails     Json?
+  estimatedCost      Decimal?       @db.Decimal(10, 2)
+  status             QuoteStatus    @default(Pending)
+  quoteDocumentURL   String?
+  expirationDate     DateTime?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  // Comments: Project details should capture all information about the quote
+}
+
+/// Represents a newsletter subscriber.
+model NewsletterSubscriber {
+  id            Int             @id @default(autoincrement())
+  email         String          @unique @db.VarChar(255)
+  name          String?         @db.VarChar(255)
+  status        SubscriberStatus @default(Active)
+  source        String?         @db.VarChar(255) // e.g., "Website Form," "Blog Signup"
+  preferences   Json?
+  confirmed     Boolean         @default(false)
+  confirmationToken String?     @db.VarChar(255)
+  subscribeDate DateTime?
+  unsubscribeDate DateTime?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  // Indexes
+  @@index([email])
+}
+
+/// Represents a team member (author, employee).
+model TeamMember {
+  id              Int             @id @default(autoincrement())
+  name            String          @db.VarChar(255)
+  email           String          @unique @db.VarChar(255)
+  bio             String?         @db.Text
+  role            String?         @db.VarChar(255) // e.g., "Developer," "Designer," "Project Manager"
+  avatarURL       String?
+  socialLinks     Json?           // e.g., { "linkedin": "...", "twitter": "..." }
+  skills          String[]        @db.Text // Array of skill names
+  blogPosts       BlogPost[]
+  contactSubmissions ContactSubmission[]
+  displayOnWebsite Boolean       @default(false)
+  displayOrder    Int             @default(0)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  // Indexes
+  @@index([email])
+}
+
+/// Represents a service offering.
+model ServiceOffering {
+  id           Int       @id @default(autoincrement())
+  name         String    @db.VarChar(255)
+  slug         String    @unique @db.VarChar(255)
+  description  String?   @db.Text
+  category     String?   @db.VarChar(255) // e.g., "Web Development," "Mobile App Development"
+  features     Json[]
+  basePrice    Decimal?  @db.Decimal(10, 2)
+  iconURL      String?
+  active       Boolean   @default(true)
+  displayOrder Int       @default(0)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  // Indexes
+  @@index([slug])
+}
